@@ -28,7 +28,7 @@ For more information about types of resources and the generation process overall
 
 {{% tabs "resources" %}}
 {{< tab "MMv1" >}}
-1. In `product.yaml` (located in `mmv1/products/<product_name>/product.yaml`), ensure that the `versions` list includes the `ga` version and its corresponding `base_url`. If the product was previously beta-only, this entry will be missing and must be added before any resources can be promoted. Keep the existing `beta` entry: if it is removed, the `google-beta` provider silently falls back to the GA `base_url`.
+1. In `product.yaml` (located in `mmv1/products/<product_name>/product.yaml`), ensure that the `versions` list includes the `ga` version and its corresponding `base_url`. If the product was previously beta-only, this entry will be missing and must be added before any resources can be promoted. Keep the existing `beta` entry: if it is removed, the `google-beta` provider silently falls back to the GA `base_url`. If a GA resource is not served on the product's `beta` `base_url`, see [Version-pinned product folders]({{< ref "/reference/product#version-pinned-product-folders" >}}).
 2. Remove `min_version: 'beta'` from the resource's or field's configuration in `ResourceName.yaml`.
 3. If necessary, remove version guards from resource-level `custom_code`.
 4. Add `min_version: 'beta'` on any fields or subfields that should not be promoted.

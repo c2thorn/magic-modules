@@ -7,6 +7,7 @@ Read this index at decision points; open only the source the task needs. Format 
 
 **Reference (what the schema properties mean):**
 
+- Product-level properties (`product.yaml`, `versions`, `legacy_name`, version-pinned product folders) — `docs/content/reference/product.md`
 - Field properties (`output`, `immutable`, defaults, `sensitive`, validation, enums, arrays, `api_name`, conflicts) — `docs/content/reference/field.md`
 - Resource-level properties (URLs, timeouts, async, custom code hooks) — `docs/content/reference/resource.md`
 - Resource metadata — `docs/content/reference/metadata.md`

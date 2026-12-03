@@ -48,6 +48,7 @@ For more information about types of resources and the generation process overall
 {{% tabs "resource" %}}
 {{< tab "MMv1" >}}
 1. Using an editor of your choice, in the appropriate [product folder]({{<ref "/#mmv1" >}}), create a file called `RESOURCE_NAME.yaml`. Replace `RESOURCE_NAME` with the name of the API resource you are adding support for. For example, a configuration file for [NatAddress](https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.instances.natAddresses) would be called `NatAddress.yaml`.
+   - If the product does not exist yet—or if the resource's API version conflicts with the existing `product.yaml` `ga`/`beta` `base_url` entries—see the [MMv1 product reference]({{< ref "/reference/product" >}}) for configuring `product.yaml` and version-pinned product folders (`legacy_name`).
 2. Copy the following template into the new file:
    ```yaml
    # Copyright {{< now >}} Google Inc.
