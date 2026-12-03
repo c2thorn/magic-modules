@@ -57,6 +57,10 @@ Read this index at decision points; open only the source the task needs. Format 
 
 ## Agent-only entries
 
+### Product (`product/`)
+
+- **version-pinned-products** — Use a version-pinned product folder with `legacy_name` instead of rewriting API versions in `custom_code` hooks. — [product/version-pinned-products.md](product/version-pinned-products.md)
+
 ### Field (`field/`)
 
 - **enums-vs-strings** — Model an API enum as Enum (strict, plan-time) or String (forward-compatible): the deliberate trade-off. — [field/enums-vs-strings.md](field/enums-vs-strings.md)
