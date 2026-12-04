@@ -1,0 +1,34 @@
+switch s, _ := res["status"].(string); s {
+case "READY":
+case "IN_PROGRESS":
+	pollUrl := fmt.Sprintf("%s/%s", url, d.Get("name").(string))
+	waitFunc := func() (map[string]interface{}, error) {
+		return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "GET",
+			Project:   billingProject,
+			RawURL:    pollUrl,
+			UserAgent: userAgent,
+			Headers:   headers,
+		})
+	}
+	err = transport_tpg.PollingWaitTime(waitFunc, func(res map[string]interface{}, err error) transport_tpg.PollResult {
+		if err != nil {
+			return transport_tpg.ErrorPollResult(err)
+		}
+		status, _ := res["status"].(string)
+		switch status {
+		case "READY":
+			return transport_tpg.SuccessPollResult()
+		case "IN_PROGRESS":
+			return transport_tpg.PendingStatusPollResult(status)
+		default:
+			return transport_tpg.ErrorPollResult(fmt.Errorf("DialogflowVersion %q creation failed with status %q", d.Id(), status))
+		}
+	}, "Waiting for DialogflowVersion to become READY", d.Timeout(schema.TimeoutCreate), 1, config.SleepUnit)
+	if err != nil {
+		return fmt.Errorf("Error waiting for DialogflowVersion %q to become READY: %w", d.Id(), err)
+	}
+default:
+	return fmt.Errorf("DialogflowVersion %q creation failed with status %q", d.Id(), s)
+}

@@ -32,7 +32,13 @@ timeouts:
   delete_minutes: 20
 exclude_sweeper: true
 custom_code:
+  pre_create: templates/terraform/pre_create/dialogflow_set_endpoint_from_parent.go.tmpl
+  post_create: templates/terraform/post_create/dialogflow_version.go.tmpl
+  pre_read: templates/terraform/pre_create/dialogflow_set_endpoint_from_parent.go.tmpl
+  pre_update: templates/terraform/pre_create/dialogflow_set_endpoint_from_parent.go.tmpl
+  pre_delete: templates/terraform/pre_create/dialogflow_set_endpoint_from_parent.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_version.go.tmpl
+  test_check_destroy: templates/terraform/test_check_destroy/dialogflow_version.go.tmpl
 samples:
   - name: dialogflow_version_full
     primary_resource_id: full_version
@@ -45,13 +51,44 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_acct: BILLING_ACCT
+  - name: dialogflow_version_location
+    primary_resource_id: location_version
+    external_providers:
+      - time
+    steps:
+      - name: dialogflow_version_location
+        resource_id_vars:
+          project_id: my-proj
+        test_env_vars:
+          org_id: ORG_ID
+          billing_acct: BILLING_ACCT
+        vars:
+          description: Dialogflow Version
+      - name: dialogflow_version_location
+        resource_id_vars:
+          project_id: my-proj
+        test_env_vars:
+          org_id: ORG_ID
+          billing_acct: BILLING_ACCT
+        vars:
+          description: Dialogflow Version Updated
+      - name: dialogflow_version_location
+        resource_id_vars:
+          project_id: my-proj
+        test_env_vars:
+          org_id: ORG_ID
+          billing_acct: BILLING_ACCT
+        vars:
+          description: null
 parameters:
 properties:
   - name: parent
     type: String
     description: |
-      The Flow to create an Version for.
-      Format: projects/<Project ID>/agent.
+      The agent to create a version for.
+      Supported formats:
+      - `projects/<Project ID>/agent`
+      - `projects/<Project ID>/locations/<Location ID>/agent`
     url_param_only: true
     immutable: true
   - name: name
@@ -69,6 +106,11 @@ properties:
     type: String
     description: |
       The developer-provided description of this version.
+  - name: createTime
+    type: Time
+    description: |
+      The creation time of this version. A timestamp in RFC3339 UTC "Zulu" format.
+    output: true
   - name: status
     type: String
     description: |

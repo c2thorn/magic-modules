@@ -1,0 +1,15 @@
+location := ""
+if parts := regexp.MustCompile(`^projects/[^/]+/locations/([^/]+)/`).FindStringSubmatch(d.Get("parent").(string)); parts != nil {
+	location = parts[1]
+}
+universeDomain := config.UniverseDomain
+
+if universeDomain != "" && universeDomain != "googleapis.com" {
+	url = strings.Replace(url, "googleapis.com", universeDomain, 1)
+}
+
+if strings.HasPrefix(url, "https://dialogflow.") {
+	if location != "" && location != "global" {
+		url = strings.Replace(url, "https://dialogflow.", fmt.Sprintf("https://%s-dialogflow.", location), 1)
+	}
+}
