@@ -841,8 +841,6 @@ properties:
           type: String
           description: |
             The description of the transition route. The maximum length is 500 characters.
-          validation:
-            function: validation.StringLenBetween(0, 500)
         - name: intent
           type: String
           description: |
@@ -1005,6 +1003,7 @@ properties:
               type: String
               description: |
                 The webhook to call. Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/webhooks/<Webhook ID>.
+                Mutually exclusive with `code_block_function`; if both are set, `code_block_function` is ignored by the API.
             - name: returnPartialResponses
               type: Boolean
               description: |
@@ -1017,7 +1016,7 @@ properties:
               type: String
               description: |
                 The name of the code block function to execute, if this is a code block fulfillment. The code block itself is implied by the fulfillment's parent, e.g. a playbook.
-                Mutually exclusive with `webhook`.
+                Mutually exclusive with `webhook`; if both are set, `code_block_function` is ignored by the API.
             - name: setParameterActions
               type: Array
               description: |
