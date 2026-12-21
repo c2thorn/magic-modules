@@ -29,6 +29,16 @@ resource "google_vertex_ai_training_pipeline" "{{$.PrimaryResourceId}}" {
     container_spec {
       image_uri = "us-docker.pkg.dev/vertex-ai/prediction/tf2-cpu.2-8:latest"
 
+      startup_probe {
+        http_get {
+          port = 8080
+
+          http_headers {
+            name = "X-Empty-Startup-Header"
+          }
+        }
+      }
+
       liveness_probe {
         http_get {
           port = 8080

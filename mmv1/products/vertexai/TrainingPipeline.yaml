@@ -606,12 +606,87 @@ properties:
                     description: Command is the command line to execute inside the container.
                     item_type:
                       type: String
+              - name: httpGet
+                type: NestedObject
+                description: HttpGetAction describes an action based on HTTP Get requests.
+                properties:
+                  - name: path
+                    type: String
+                    description: Path to access on the HTTP server.
+                  - name: port
+                    type: Integer
+                    description: |
+                      Number of the port to access on the container. Number must be in the range 1 to 65535.
+                    required: true
+                  - name: host
+                    type: String
+                    description: |
+                      Host name to connect to, defaults to the model serving container's IP. You probably want to set "Host" in `http_headers` instead.
+                  - name: scheme
+                    type: String
+                    description: |
+                      Scheme to use for connecting to the host. Defaults to HTTP. Acceptable values are "HTTP" or "HTTPS".
+                  - name: httpHeaders
+                    type: Array
+                    description: Custom headers to set in the request. HTTP allows repeated headers.
+                    item_type:
+                      type: NestedObject
+                      properties:
+                        - name: name
+                          type: String
+                          description: |
+                            The header field name. This will be canonicalized upon output, so case-variant names will be understood as the same header.
+                          required: true
+                        - name: value
+                          type: String
+                          description: The header field value.
+              - name: grpc
+                type: NestedObject
+                description: GrpcAction checks the health of a container using a gRPC service.
+                properties:
+                  - name: port
+                    type: Integer
+                    description: Port number of the gRPC service. Number must be in the range 1 to 65535.
+                    required: true
+                  - name: service
+                    type: String
+                    description: |
+                      Service is the name of the service to place in the gRPC HealthCheckRequest (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
+                      If this is not specified, the default behavior is defined by gRPC.
+              - name: tcpSocket
+                type: NestedObject
+                description: TcpSocketAction probes the health of a container by opening a TCP socket connection.
+                properties:
+                  - name: port
+                    type: Integer
+                    description: |
+                      Number of the port to access on the container. Number must be in the range 1 to 65535.
+                    required: true
+                  - name: host
+                    type: String
+                    description: |
+                      Host name to connect to, defaults to the model serving container's IP.
               - name: periodSeconds
                 type: Integer
                 description: How often (in seconds) to perform the probe.
               - name: timeoutSeconds
                 type: Integer
                 description: Number of seconds after which the probe times out.
+              - name: failureThreshold
+                type: Integer
+                description: |
+                  Number of consecutive failures before the probe is considered failed. Defaults to 3. Minimum value is 1.
+                  Maps to Kubernetes probe argument 'failureThreshold'.
+              - name: successThreshold
+                type: Integer
+                description: |
+                  Number of consecutive successes before the probe is considered successful. Defaults to 1. Minimum value is 1.
+                  Maps to Kubernetes probe argument 'successThreshold'.
+              - name: initialDelaySeconds
+                type: Integer
+                description: |
+                  Number of seconds to wait before starting the probe. Defaults to 0. Minimum value is 0.
+                  Maps to Kubernetes probe argument 'initialDelaySeconds'.
           - name: healthProbe
             type: NestedObject
             description: Specification for Kubernetes readiness probe.
