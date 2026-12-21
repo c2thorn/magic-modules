@@ -403,11 +403,49 @@ In addition to the arguments listed above, the following computed attributes are
 
 * `id` - an identifier for the resource with format `{{project}}/{{location}}/{{cluster}}/{{name}}`
 
+* `conditions` - Which conditions caused the current node pool state. Structure is [documented below](#nested_conditions).
+
 * `instance_group_urls` - The resource URLs of the managed instance groups associated with this node pool.
+
+* `kubelet_cert_info` - Contains expiry information about the kubelet certificate. Structure is [documented below](#nested_kubelet_cert_info).
 
 * `managed_instance_group_urls` - List of instance group URLs which have been assigned to this node pool.
 
 * `node_config.0.effective_taints` - List of kubernetes taints applied to each node.
+
+* `pod_ipv4_cidr_size` - The pod CIDR block size per node in this node pool.
+
+* `status` - The status of the nodes in this pool instance.
+
+* `update_info` - Update info contains relevant information during a node pool update. Structure is [documented below](#nested_update_info).
+
+<a name="nested_conditions"></a>The `conditions` block contains:
+
+* `canonical_code` - Canonical code of the condition.
+
+* `message` - Human-friendly representation of the condition.
+
+<a name="nested_kubelet_cert_info"></a>The `kubelet_cert_info` block contains:
+
+* `non_tpm_bootstrap_cert_expire_time` - The expiry time of the kubelet bootstrap certificate used by non-TPM nodes, in RFC3339 text format.
+
+* `tpm_bootstrap_cert_expire_time` - The expiry time of the kubelet bootstrap certificate used by TPM nodes, in RFC3339 text format.
+
+<a name="nested_update_info"></a>The `update_info` block contains:
+
+* `blue_green_info` - Information of a blue-green upgrade. Structure is [documented below](#nested_blue_green_info).
+
+<a name="nested_blue_green_info"></a>The `blue_green_info` block contains:
+
+* `blue_instance_group_urls` - The resource URLs of the managed instance groups associated with blue pool.
+
+* `blue_pool_deletion_start_time` - Time to start deleting blue pool to complete blue-green upgrade, in RFC3339 text format.
+
+* `green_instance_group_urls` - The resource URLs of the managed instance groups associated with green pool.
+
+* `green_pool_version` - Version of green pool.
+
+* `phase` - Current blue-green upgrade phase.
 
 <a id="timeouts"></a>
 ## Timeouts

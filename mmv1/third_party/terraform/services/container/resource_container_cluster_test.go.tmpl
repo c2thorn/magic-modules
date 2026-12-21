@@ -4174,6 +4174,11 @@ func TestAccContainerCluster_withNodePoolBasic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccContainerCluster_withNodePoolBasic(clusterName, npName, networkName, subnetworkName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_node_pool", "node_pool.0.status"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_node_pool", "node_pool.0.pod_ipv4_cidr_size"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_node_pool", "node_pool.0.kubelet_cert_info.0.tpm_bootstrap_cert_expire_time"),
+				),
 			},
 			{
 				ResourceName:		 "google_container_cluster.with_node_pool",

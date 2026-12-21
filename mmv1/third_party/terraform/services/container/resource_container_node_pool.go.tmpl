@@ -846,6 +846,104 @@ var schemaNodePool = map[string]*schema.Schema{
 			},
 		},
 	},
+
+	"conditions": {
+		Type:        schema.TypeList,
+		Computed:    true,
+		Description: `Which conditions caused the current node pool state.`,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"canonical_code": {
+					Type:        schema.TypeString,
+					Computed:    true,
+					Description: `Canonical code of the condition.`,
+				},
+				"message": {
+					Type:        schema.TypeString,
+					Computed:    true,
+					Description: `Human-friendly representation of the condition.`,
+				},
+			},
+		},
+	},
+
+	"kubelet_cert_info": {
+		Type:        schema.TypeList,
+		Computed:    true,
+		Description: `Contains expiry information about the kubelet certificate.`,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"non_tpm_bootstrap_cert_expire_time": {
+					Type:        schema.TypeString,
+					Computed:    true,
+					Description: `The expiry time of the kubelet bootstrap certificate used by non-TPM nodes, in RFC3339 text format.`,
+				},
+				"tpm_bootstrap_cert_expire_time": {
+					Type:        schema.TypeString,
+					Computed:    true,
+					Description: `The expiry time of the kubelet bootstrap certificate used by TPM nodes, in RFC3339 text format.`,
+				},
+			},
+		},
+	},
+
+	"pod_ipv4_cidr_size": {
+		Type:        schema.TypeInt,
+		Computed:    true,
+		Description: `The pod CIDR block size per node in this node pool.`,
+	},
+
+	"status": {
+		Type:        schema.TypeString,
+		Computed:    true,
+		Description: `The status of the nodes in this pool instance.`,
+	},
+
+	"update_info": {
+		Type:        schema.TypeList,
+		Computed:    true,
+		Description: `Update info contains relevant information during a node pool update.`,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"blue_green_info": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `Information of a blue-green upgrade.`,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"blue_instance_group_urls": {
+								Type:        schema.TypeList,
+								Computed:    true,
+								Elem:        &schema.Schema{Type: schema.TypeString},
+								Description: `The resource URLs of the managed instance groups associated with blue pool.`,
+							},
+							"blue_pool_deletion_start_time": {
+								Type:        schema.TypeString,
+								Computed:    true,
+								Description: `Time to start deleting blue pool to complete blue-green upgrade, in RFC3339 text format.`,
+							},
+							"green_instance_group_urls": {
+								Type:        schema.TypeList,
+								Computed:    true,
+								Elem:        &schema.Schema{Type: schema.TypeString},
+								Description: `The resource URLs of the managed instance groups associated with green pool.`,
+							},
+							"green_pool_version": {
+								Type:        schema.TypeString,
+								Computed:    true,
+								Description: `Version of green pool.`,
+							},
+							"phase": {
+								Type:        schema.TypeString,
+								Computed:    true,
+								Description: `Current blue-green upgrade phase.`,
+							},
+						},
+					},
+				},
+			},
+		},
+	},
 }
 
 type NodePoolInformation struct {
@@ -1569,6 +1667,68 @@ func flattenNodePoolMaintenancePolicy(mp *container.NodePoolMaintenancePolicy) [
 	return []map[string]interface{}{maintenancePolicy}
 }
 
+func flattenNodePoolConditions(conditions []*container.StatusCondition) []map[string]interface{} {
+	if len(conditions) == 0 {
+		return nil
+	}
+
+	result := make([]map[string]interface{}, 0, len(conditions))
+	for _, c := range conditions {
+		if c == nil {
+			continue
+		}
+		result = append(result, map[string]interface{}{
+			"canonical_code": c.CanonicalCode,
+			"message":        c.Message,
+		})
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
+
+func flattenNodePoolKubeletCertInfo(info *container.KubeletCertInfo) []map[string]interface{} {
+	if info == nil {
+		return nil
+	}
+
+	return []map[string]interface{}{
+		{
+			"non_tpm_bootstrap_cert_expire_time": info.NonTpmBootstrapCertExpireTime,
+			"tpm_bootstrap_cert_expire_time":     info.TpmBootstrapCertExpireTime,
+		},
+	}
+}
+
+func flattenNodePoolUpdateInfo(info *container.UpdateInfo) []map[string]interface{} {
+	if info == nil {
+		return nil
+	}
+
+	return []map[string]interface{}{
+		{
+			"blue_green_info": flattenNodePoolBlueGreenInfo(info.BlueGreenInfo),
+		},
+	}
+}
+
+func flattenNodePoolBlueGreenInfo(info *container.BlueGreenInfo) []map[string]interface{} {
+	if info == nil {
+		return nil
+	}
+
+	return []map[string]interface{}{
+		{
+			"blue_instance_group_urls":      info.BlueInstanceGroupUrls,
+			"blue_pool_deletion_start_time": info.BluePoolDeletionStartTime,
+			"green_instance_group_urls":     info.GreenInstanceGroupUrls,
+			"green_pool_version":            info.GreenPoolVersion,
+			"phase":                         info.Phase,
+		},
+	}
+}
+
 func flattenNodePool(d *schema.ResourceData, config *transport_tpg.Config, np *container.NodePool, prefix string) (map[string]interface{}, error) {
 	userAgent, err :=  tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
@@ -1639,15 +1799,20 @@ func flattenNodePool(d *schema.ResourceData, config *transport_tpg.Config, np *c
 		}
 	}
 	nodePool := map[string]interface{}{
-		"name":                np.Name,
-		"name_prefix":         d.Get(prefix + "name_prefix"),
-		"initial_node_count":  np.InitialNodeCount,
-		"node_locations":      schema.NewSet(schema.HashString, tpgresource.ConvertStringArrToInterface(np.Locations)),
-		"node_count":          nodeCount,
-		"node_config":         flattenNodeConfig(np.Config, d.Get(prefix + "node_config")),
-		"instance_group_urls": igmUrls,
+		"conditions":                  flattenNodePoolConditions(np.Conditions),
+		"name":                        np.Name,
+		"name_prefix":                 d.Get(prefix + "name_prefix"),
+		"initial_node_count":          np.InitialNodeCount,
+		"kubelet_cert_info":           flattenNodePoolKubeletCertInfo(np.KubeletCertInfo),
+		"node_locations":              schema.NewSet(schema.HashString, tpgresource.ConvertStringArrToInterface(np.Locations)),
+		"node_count":                  nodeCount,
+		"node_config":                 flattenNodeConfig(np.Config, d.Get(prefix + "node_config")),
+		"instance_group_urls":         igmUrls,
 		"managed_instance_group_urls": managedIgmUrls,
-		"version":             np.Version,
+		"pod_ipv4_cidr_size":          np.PodIpv4CidrSize,
+		"status":                      np.Status,
+		"update_info":                 flattenNodePoolUpdateInfo(np.UpdateInfo),
+		"version":                     np.Version,
 		"network_config":              flattenNodeNetworkConfig(np.NetworkConfig, d, prefix),
 		"ignore_node_count_changes":   d.Get(prefix + "ignore_node_count_changes"),
 	}
