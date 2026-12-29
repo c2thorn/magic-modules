@@ -1275,8 +1275,8 @@ func TestAccContainerCluster_withAuthenticatorGroupsConfig(t *testing.T) {
 					},
 				},
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckNoResourceAttr("google_container_cluster.primary",
-						"authenticator_groups_config.0.enabled"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary",
+						"authenticator_groups_config.0.enabled", "false"),
 				),
 			},
 			{
@@ -1285,8 +1285,90 @@ func TestAccContainerCluster_withAuthenticatorGroupsConfig(t *testing.T) {
 				ImportStateVerify: true,
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
+			{
+				Config: testAccContainerCluster_withAuthenticatorGroupsConfigEnabled(map[string]interface{}{
+					"cluster":         clusterName,
+					"enabled":         true,
+					"security_group":  fmt.Sprintf("gke-security-groups@%s", orgDomain),
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAuthenticatorGroupsConfigEnabled(map[string]interface{}{
+					"cluster":         clusterName,
+					"enabled":         false,
+					"security_group":  nil,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAuthenticatorGroupsConfigEnabled(map[string]interface{}{
+					"cluster":         clusterName,
+					"enabled":         true,
+					"security_group":  fmt.Sprintf("gke-security-groups@%s", orgDomain),
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
 		},
 	})
+}
+
+func testAccContainerCluster_withAuthenticatorGroupsConfigEnabled(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name               = "%{cluster}"
+  location           = "us-east1-b"
+  initial_node_count = 1
+
+  authenticator_groups_config {
+    enabled        = %{enabled}
+    security_group = "%{security_group}"
+  }
+  network    = "%{network_name}"
+  subnetwork = "%{subnetwork_name}"
+
+  deletion_protection = false
+}
+`, context)
 }
 
 func TestUnitContainerCluster_Rfc3339TimeDiffSuppress(t *testing.T) {
@@ -2080,21 +2162,38 @@ resource "google_container_cluster" "with_managed_opentelemetry" {
 `, clusterName, networkName, subnetworkName, scope)
 }
 
-{{- if ne $.TargetVersionName "ga" }}
 func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 	t.Parallel()
 
 	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
 	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+	contextEnabled := map[string]interface{}{
+		"cluster":         clusterName,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+		"enabled":         true,
+	}
+	contextDisabled := map[string]interface{}{
+		"cluster":         clusterName,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+		"enabled":         false,
+	}
+	contextUnset := map[string]interface{}{
+		"cluster":         clusterName,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+		"enabled":         nil,
+	}
 
 	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:     func() { acctest.AccTestPreCheck(t) },
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckContainerClusterDestroyProducer(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName, true),
+				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(contextEnabled),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_container_cluster.managed_ml_diagnostics",
 						"managed_machine_learning_diagnostics_config.0.enabled", "true"),
@@ -2107,7 +2206,7 @@ func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName, false),
+				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(contextDisabled),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.managed_ml_diagnostics", plancheck.ResourceActionUpdate),
@@ -2125,7 +2224,7 @@ func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName, true),
+				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(contextEnabled),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.managed_ml_diagnostics", plancheck.ResourceActionUpdate),
@@ -2142,42 +2241,46 @@ func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
+			{
+				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(contextUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.managed_ml_diagnostics", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.managed_ml_diagnostics",
+						"managed_machine_learning_diagnostics_config.0.enabled", "false"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.managed_ml_diagnostics",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
 		},
 	})
 }
 
-func testAccContainerCluster_withManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName string, enabled bool) string {
-	return fmt.Sprintf(`
+func testAccContainerCluster_withManagedMLDiagnosticsConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 resource "google_container_cluster" "managed_ml_diagnostics" {
-  name               = "%s"
+  name               = "%{cluster}"
   location           = "us-east1-b"
   initial_node_count = 1
-  network            = "%s"
-  subnetwork         = "%s"
+  network            = "%{network_name}"
+  subnetwork         = "%{subnetwork_name}"
 
   managed_machine_learning_diagnostics_config {
-    enabled = %t
+    enabled = %{enabled}
   }
 
   deletion_protection = false
 }
-`, clusterName, networkName, subnetworkName, enabled)
+`, context)
 }
-
-func testAccContainerCluster_withoutManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName string) string {
-	return fmt.Sprintf(`
-resource "google_container_cluster" "managed_ml_diagnostics" {
-  name               = "%s"
-  location           = "us-east1-b"
-  initial_node_count = 1
-  network            = "%s"
-  subnetwork         = "%s"
-
-  deletion_protection = false
-}
-`, clusterName, networkName, subnetworkName)
-}
-{{- end }}
 
 
 func TestAccContainerCluster_withMasterAuthorizedNetworksConfig(t *testing.T) {
@@ -7926,6 +8029,182 @@ func TestAccContainerCluster_withEnableKubernetesAlpha(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestAccContainerCluster_withAlphaClusterFeatureGates(t *testing.T) {
+	t.Parallel()
+
+	suffix := acctest.RandString(t, 10)
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+	context := map[string]interface{}{
+		"cluster":         fmt.Sprintf("tf-test-cluster-%s", suffix),
+		"node_pool":       fmt.Sprintf("tf-test-np-%s", suffix),
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withAlphaClusterFeatureGates(context),
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_withAlphaClusterFeatureGates(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                    = "%{cluster}"
+  location                = "us-east1-b"
+  enable_kubernetes_alpha = true
+  alpha_cluster_feature_gates = [
+    "InPlacePodVerticalScaling=true",
+  ]
+  release_channel {
+    channel = "RAPID"
+  }
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    management {
+      auto_repair  = false
+      auto_upgrade = false
+    }
+  }
+  network    = "%{network_name}"
+  subnetwork = "%{subnetwork_name}"
+
+  deletion_protection = false
+}
+`, context)
+}
+
+func TestAccContainerCluster_withAutopilotCompatibilityAuditing(t *testing.T) {
+	t.Parallel()
+
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+	contextEnabled := map[string]interface{}{
+		"cluster":          clusterName,
+		"network_name":     networkName,
+		"subnetwork_name":  subnetworkName,
+		"auditing_enabled": true,
+	}
+	contextDisabled := map[string]interface{}{
+		"cluster":          clusterName,
+		"network_name":     networkName,
+		"subnetwork_name":  subnetworkName,
+		"auditing_enabled": false,
+	}
+	contextUnset := map[string]interface{}{
+		"cluster":          clusterName,
+		"network_name":     networkName,
+		"subnetwork_name":  subnetworkName,
+		"auditing_enabled": nil,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withAutopilotCompatibilityAuditing(contextEnabled),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "authenticator_groups_config.0.enabled", "false"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAutopilotCompatibilityAuditing(contextDisabled),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAutopilotCompatibilityAuditing(contextEnabled),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAutopilotCompatibilityAuditing(contextUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "autopilot_compatibility_auditing_enabled", "false"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_withAutopilotCompatibilityAuditing(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name               = "%{cluster}"
+  location           = "us-east1-b"
+  initial_node_count = 1
+  network            = "%{network_name}"
+  subnetwork         = "%{subnetwork_name}"
+
+  autopilot_compatibility_auditing_enabled = %{auditing_enabled}
+
+  authenticator_groups_config {
+    enabled = false
+  }
+
+  deletion_protection = false
+}
+`, context)
 }
 
 func TestAccContainerCluster_withEnableKubernetesBetaAPIs(t *testing.T) {

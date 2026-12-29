@@ -2017,6 +2017,164 @@ func TestContainerStatusMessage(t *testing.T) {
 	}
 }
 
+func TestUnitContainerCluster_expandAndFlattenAuthenticatorGroupsConfig(t *testing.T) {
+	t.Parallel()
+
+	r := ResourceContainerCluster()
+	rawCfg := func(enabled cty.Value, sg cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{
+			"authenticator_groups_config": cty.ListVal([]cty.Value{
+				cty.ObjectVal(map[string]cty.Value{
+					"enabled":        enabled,
+					"security_group": sg,
+				}),
+			}),
+		})
+	}
+
+	cases := map[string]struct {
+		attrs     map[string]string
+		rawConfig cty.Value
+		wantJSON  string
+	}{
+		"omitted block returns nil": {
+			attrs:     map[string]string{"id": "id"},
+			rawConfig: cty.EmptyObjectVal,
+			wantJSON:  `null`,
+		},
+		"legacy security_group set without enabled infers enabled true": {
+			attrs: map[string]string{
+				"id": "id",
+				"authenticator_groups_config.#":                "1",
+				"authenticator_groups_config.0.security_group": "gke-security-groups@example.com",
+			},
+			rawConfig: rawCfg(cty.NullVal(cty.Bool), cty.StringVal("gke-security-groups@example.com")),
+			wantJSON:  `{"enabled":true,"securityGroup":"gke-security-groups@example.com"}`,
+		},
+		"legacy empty security_group without enabled infers enabled false": {
+			attrs: map[string]string{
+				"id": "id",
+				"authenticator_groups_config.#":                "1",
+				"authenticator_groups_config.0.enabled":        "true",
+				"authenticator_groups_config.0.security_group": "",
+			},
+			rawConfig: rawCfg(cty.NullVal(cty.Bool), cty.StringVal("")),
+			wantJSON:  `{"enabled":false}`,
+		},
+		"explicit enabled false without security_group": {
+			attrs: map[string]string{
+				"id":                            "id",
+				"authenticator_groups_config.#": "1",
+			},
+			rawConfig: rawCfg(cty.False, cty.NullVal(cty.String)),
+			wantJSON:  `{"enabled":false}`,
+		},
+		"explicit enabled false with security_group preserved": {
+			attrs: map[string]string{
+				"id": "id",
+				"authenticator_groups_config.#":                "1",
+				"authenticator_groups_config.0.enabled":        "false",
+				"authenticator_groups_config.0.security_group": "gke-security-groups@example.com",
+			},
+			rawConfig: rawCfg(cty.False, cty.StringVal("gke-security-groups@example.com")),
+			wantJSON:  `{"enabled":false,"securityGroup":"gke-security-groups@example.com"}`,
+		},
+		"explicit enabled true with security_group": {
+			attrs: map[string]string{
+				"id": "id",
+				"authenticator_groups_config.#":                "1",
+				"authenticator_groups_config.0.enabled":        "true",
+				"authenticator_groups_config.0.security_group": "gke-security-groups@example.com",
+			},
+			rawConfig: rawCfg(cty.True, cty.StringVal("gke-security-groups@example.com")),
+			wantJSON:  `{"enabled":true,"securityGroup":"gke-security-groups@example.com"}`,
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d, err := schema.InternalMap(r.SchemaMap()).Data(&terraform.InstanceState{
+				ID:         "id",
+				Attributes: tc.attrs,
+				RawConfig:  tc.rawConfig,
+			}, nil)
+			if err != nil {
+				t.Fatalf("Data: %v", err)
+			}
+			got, err := json.Marshal(expandAuthenticatorGroupsConfig(d))
+			if err != nil {
+				t.Fatalf("json.Marshal: %v", err)
+			}
+			if string(got) != tc.wantJSON {
+				t.Errorf("got %s, want %s", got, tc.wantJSON)
+			}
+		})
+	}
+
+	if got := flattenAuthenticatorGroupsConfig(nil); got != nil {
+		t.Errorf("expected nil for nil config, got %v", got)
+	}
+	flat := flattenAuthenticatorGroupsConfig(&container.AuthenticatorGroupsConfig{
+		Enabled:       false,
+		SecurityGroup: "",
+	})
+	wantFlat := []map[string]interface{}{
+		{"enabled": false, "security_group": ""},
+	}
+	if diff := cmp.Diff(wantFlat, flat); diff != "" {
+		t.Errorf("flattenAuthenticatorGroupsConfig mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func TestUnitContainerCluster_expandManagedMachineLearningDiagnosticsConfig(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		in       []interface{}
+		wantJSON string
+	}{
+		"omitted":     {in: []interface{}{}, wantJSON: `null`},
+		"empty block": {in: []interface{}{nil}, wantJSON: `{"enabled":false}`},
+		"disabled":    {in: []interface{}{map[string]interface{}{"enabled": false}}, wantJSON: `{"enabled":false}`},
+		"enabled":     {in: []interface{}{map[string]interface{}{"enabled": true}}, wantJSON: `{"enabled":true}`},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := json.Marshal(expandManagedMachineLearningDiagnosticsConfig(tc.in))
+			if err != nil {
+				t.Fatalf("json.Marshal: %v", err)
+			}
+			if string(got) != tc.wantJSON {
+				t.Errorf("got %s, want %s", got, tc.wantJSON)
+			}
+		})
+	}
+}
+
+func TestUnitContainerCluster_flattenStatusConditions(t *testing.T) {
+	t.Parallel()
+
+	if got := flattenStatusConditions(nil); got != nil {
+		t.Errorf("expected nil for empty conditions, got %v", got)
+	}
+	if got := flattenStatusConditions([]*container.StatusCondition{nil}); got != nil {
+		t.Errorf("expected nil for all-nil conditions, got %v", got)
+	}
+	got := flattenStatusConditions([]*container.StatusCondition{
+		nil,
+		{CanonicalCode: "RESOURCE_EXHAUSTED", Message: "quota exceeded"},
+	})
+	want := []map[string]interface{}{
+		{"canonical_code": "RESOURCE_EXHAUSTED", "message": "quota exceeded"},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("flattenStatusConditions mismatch (-want +got):\n%s", diff)
+	}
+}
+
 func TestUnitContainerCluster_recurringMaintenanceWindowDuration(t *testing.T) {
 	t.Parallel()
 

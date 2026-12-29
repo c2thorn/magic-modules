@@ -1225,6 +1225,14 @@ func ResourceContainerCluster() *schema.Resource {
 				Description: `Whether to enable Kubernetes Alpha features for this cluster. Note that when this option is enabled, the cluster cannot be upgraded and will be automatically deleted after 30 days.`,
 			},
 
+			"alpha_cluster_feature_gates": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Elem:        &schema.Schema{Type: schema.TypeString},
+				Description: `The list of Kubernetes feature gates to enable or disable on an alpha cluster, in the form "FeatureName=true" or "FeatureName=false". Requires enable_kubernetes_alpha to be true and is not supported on the EXTENDED release channel.`,
+			},
+
 			"enable_k8s_beta_apis": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -1315,6 +1323,13 @@ func ResourceContainerCluster() *schema.Resource {
 				Description: `Enable NET_ADMIN for this cluster.`,
             },
 
+			"autopilot_compatibility_auditing_enabled": {
+				Type:          schema.TypeBool,
+				Optional:      true,
+				ConflictsWith: []string{"enable_autopilot"},
+				Description:   `Enables Autopilot compatibility auditing on a Standard cluster. Conflicts with enable_autopilot.`,
+			},
+
 			"autopilot_privileged_admission": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -1334,9 +1349,15 @@ func ResourceContainerCluster() *schema.Resource {
 				Description: `Configuration for the Google Groups for GKE feature.`,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
+						"enabled": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Computed:    true,
+							Description: `Whether this cluster should return group membership lookups during authentication using a group of security groups.`,
+						},
 						"security_group": {
 							Type:        schema.TypeString,
-							Required:    true,
+							Optional:    true,
 							Description: `The name of the RBAC security group for use with Google security groups in Kubernetes RBAC. Group name must be in format gke-security-groups@yourdomain.com.`,
 						},
 					},
@@ -1691,7 +1712,6 @@ func ResourceContainerCluster() *schema.Resource {
 					},
 				},
 			},
-{{- if ne $.TargetVersionName "ga" }}
 			"managed_machine_learning_diagnostics_config": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -1708,7 +1728,6 @@ func ResourceContainerCluster() *schema.Resource {
 					},
 				},
 			},
-{{- end }}
 			"monitoring_config": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -3248,6 +3267,25 @@ func ResourceContainerCluster() *schema.Resource {
 	//UDP schema start
             "deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
 	//UDP schema end
+			"conditions": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: `Which conditions caused the current cluster state.`,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"canonical_code": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Canonical code of the condition.`,
+						},
+						"message": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Human-friendly representation of the condition.`,
+						},
+					},
+				},
+			},
 			"ignore_node_count_changes": {
 				Type:        schema.TypeBool,
 				Optional:    true,
@@ -3364,9 +3402,12 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 	}
 
 	var workloadPolicyConfig *container.WorkloadPolicyConfig
-	if allowed := d.Get("allow_net_admin").(bool); allowed {
+	allowNetAdmin := d.Get("allow_net_admin").(bool)
+	auditingEnabled := d.Get("autopilot_compatibility_auditing_enabled").(bool)
+	if allowNetAdmin || auditingEnabled {
 		workloadPolicyConfig = &container.WorkloadPolicyConfig{
-			AllowNetAdmin: allowed,
+			AllowNetAdmin:                         allowNetAdmin,
+			AutopilotCompatibilityAuditingEnabled: auditingEnabled,
 		}
 	}
 	var autopilotClusterPolicyConfig *container.ClusterPolicyConfig
@@ -3401,12 +3442,11 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 		LoggingService:          d.Get("logging_service").(string),
 		MonitoringService:       d.Get("monitoring_service").(string),
 		NetworkPolicy:           expandNetworkPolicy(d.Get("network_policy")),
-		AddonsConfig:            expandClusterAddonsConfig(d.Get("addons_config")),
-{{- if ne $.TargetVersionName "ga" }}
+		AddonsConfig:                            expandClusterAddonsConfig(d.Get("addons_config")),
 		ManagedMachineLearningDiagnosticsConfig: expandManagedMachineLearningDiagnosticsConfig(d.Get("managed_machine_learning_diagnostics_config")),
-{{- end }}
-		ManagedOpentelemetryConfig: expandManagedOpenTelemetryConfig(d.Get("managed_opentelemetry_config")),
-		EnableKubernetesAlpha:   d.Get("enable_kubernetes_alpha").(bool),
+		ManagedOpentelemetryConfig:              expandManagedOpenTelemetryConfig(d.Get("managed_opentelemetry_config")),
+		EnableKubernetesAlpha:                   d.Get("enable_kubernetes_alpha").(bool),
+		AlphaClusterFeatureGates:                tpgresource.ConvertStringArr(d.Get("alpha_cluster_feature_gates").([]interface{})),
 		IpAllocationPolicy:      ipAllocationBlock,
 {{- if ne $.TargetVersionName "ga" }}
 		PodSecurityPolicyConfig: expandPodSecurityPolicyConfig(d.Get("pod_security_policy_config")),
@@ -3536,8 +3576,8 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 		cluster.NodeConfig = expandNodeConfig(d, "", v)
 	}
 
-	if v, ok := d.GetOk("authenticator_groups_config"); ok {
-		cluster.AuthenticatorGroupsConfig = expandAuthenticatorGroupsConfig(v)
+	if agc := expandAuthenticatorGroupsConfig(d); agc != nil {
+		cluster.AuthenticatorGroupsConfig = agc
 	}
 
 	if v, ok := d.GetOk("private_cluster_config.0.master_ipv4_cidr_block"); ok {
@@ -3980,6 +4020,12 @@ func resourceContainerClusterRead(d *schema.ResourceData, meta interface{}) erro
 	if err := d.Set("enable_kubernetes_alpha", cluster.EnableKubernetesAlpha); err != nil {
 		return fmt.Errorf("Error setting enable_kubernetes_alpha: %s", err)
 	}
+	if err := d.Set("alpha_cluster_feature_gates", cluster.AlphaClusterFeatureGates); err != nil {
+		return fmt.Errorf("Error setting alpha_cluster_feature_gates: %s", err)
+	}
+	if err := d.Set("conditions", flattenStatusConditions(cluster.Conditions)); err != nil {
+		return fmt.Errorf("Error setting conditions: %s", err)
+	}
 	if err := d.Set("enable_legacy_abac", cluster.LegacyAbac.Enabled); err != nil {
 		return fmt.Errorf("Error setting enable_legacy_abac: %s", err)
 	}
@@ -4002,15 +4048,17 @@ func resourceContainerClusterRead(d *schema.ResourceData, meta interface{}) erro
 		return err
 	}
 	var allowlistPaths []string
+	var autopilotCompatibilityAuditingEnabled bool
 	if autopilot := cluster.Autopilot; autopilot != nil {
 		if err := d.Set("enable_autopilot", autopilot.Enabled); err != nil {
 			return fmt.Errorf("Error setting enable_autopilot: %s", err)
 		}
 		if autopilot.WorkloadPolicyConfig != nil {
-            if err := d.Set("allow_net_admin", autopilot.WorkloadPolicyConfig.AllowNetAdmin); err != nil {
-                return fmt.Errorf("Error setting allow_net_admin: %s", err)
-            }
-        }
+			if err := d.Set("allow_net_admin", autopilot.WorkloadPolicyConfig.AllowNetAdmin); err != nil {
+				return fmt.Errorf("Error setting allow_net_admin: %s", err)
+			}
+			autopilotCompatibilityAuditingEnabled = autopilot.WorkloadPolicyConfig.AutopilotCompatibilityAuditingEnabled
+		}
 		if autopilot.PrivilegedAdmissionConfig != nil && len(autopilot.PrivilegedAdmissionConfig.AllowlistPaths) > 0 {
 			allowlistPaths = autopilot.PrivilegedAdmissionConfig.AllowlistPaths
 		}
@@ -4019,6 +4067,9 @@ func resourceContainerClusterRead(d *schema.ResourceData, meta interface{}) erro
 				return err
 			}
 		}
+	}
+	if err := d.Set("autopilot_compatibility_auditing_enabled", autopilotCompatibilityAuditingEnabled); err != nil {
+		return fmt.Errorf("Error setting autopilot_compatibility_auditing_enabled: %s", err)
 	}
 	// Always set autopilot_privileged_admission due to it being a computed
 	// field. Otherwise, normal cluster creation will always cause a diff.
@@ -4212,11 +4263,9 @@ func resourceContainerClusterRead(d *schema.ResourceData, meta interface{}) erro
 		return err
 	}
 
-{{ if ne $.TargetVersionName "ga" }}
 	if err := d.Set("managed_machine_learning_diagnostics_config", flattenManagedMachineLearningDiagnosticsConfig(cluster.ManagedMachineLearningDiagnosticsConfig)); err != nil {
 		return err
 	}
-{{- end }}
 
 	if err := d.Set("managed_opentelemetry_config", flattenManagedOpenTelemetryConfig(cluster.ManagedOpentelemetryConfig)); err != nil {
 		return err
@@ -4503,23 +4552,33 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 		log.Printf("[INFO] GKE cluster %s's DNSConfig has been updated", d.Id())
 	}
 
-	if d.HasChange("allow_net_admin") {
-		allowed := d.Get("allow_net_admin").(bool)
+	if d.HasChange("allow_net_admin") || d.HasChange("autopilot_compatibility_auditing_enabled") {
+		// GKE replaces the full workload policy config on update, so always populate
+		// both fields to avoid resetting an enabled sibling to false, and force-send
+		// the changed field(s) so transitions to false are sent explicitly.
+		wpc := &container.WorkloadPolicyConfig{
+			AllowNetAdmin:                         d.Get("allow_net_admin").(bool),
+			AutopilotCompatibilityAuditingEnabled: d.Get("autopilot_compatibility_auditing_enabled").(bool),
+		}
+		if d.HasChange("allow_net_admin") {
+			wpc.ForceSendFields = append(wpc.ForceSendFields, "AllowNetAdmin")
+		}
+		if d.HasChange("autopilot_compatibility_auditing_enabled") {
+			wpc.ForceSendFields = append(wpc.ForceSendFields, "AutopilotCompatibilityAuditingEnabled")
+		}
 		req := &container.UpdateClusterRequest{
-		    Update: &container.ClusterUpdate{
-		        DesiredAutopilotWorkloadPolicyConfig: &container.WorkloadPolicyConfig{
-					AllowNetAdmin: allowed,
-				},
-		    },
+			Update: &container.ClusterUpdate{
+				DesiredAutopilotWorkloadPolicyConfig: wpc,
+			},
 		}
 
-	    updateF := updateFunc(req, "updating net admin for GKE autopilot workload policy config")
+		updateF := updateFunc(req, "updating GKE autopilot workload policy config")
 		// Call update serially.
 		if err := updateF(); err != nil {
-		    return err
-	    }
+			return err
+		}
 
-		log.Printf("[INFO] GKE cluster %s's autopilot workload policy config allow_net_admin has been set to %v", d.Id(), allowed)
+		log.Printf("[INFO] GKE cluster %s's autopilot workload policy config has been updated", d.Id())
 	}
 
 	if d.HasChange("autopilot_privileged_admission") {
@@ -4762,9 +4821,16 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 	}
 
 	if d.HasChange("authenticator_groups_config") {
+		agc := expandAuthenticatorGroupsConfig(d)
+		if agc == nil {
+			agc = &container.AuthenticatorGroupsConfig{
+				Enabled:         false,
+				ForceSendFields: []string{"Enabled"},
+			}
+		}
 		req := &container.UpdateClusterRequest{
 			Update: &container.ClusterUpdate{
-				DesiredAuthenticatorGroupsConfig: expandContainerClusterAuthenticatorGroupsConfig(d.Get("authenticator_groups_config")),
+				DesiredAuthenticatorGroupsConfig: agc,
 			},
 		}
 		updateF := updateFunc(req, "updating GKE cluster authenticator groups config")
@@ -5396,7 +5462,6 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 		log.Printf("[INFO] GKE cluster %s monitoring config has been updated", d.Id())
 	}
 
-{{ if ne $.TargetVersionName `ga` -}}
 	if d.HasChange("managed_machine_learning_diagnostics_config") {
 		req := &container.UpdateClusterRequest{
 			Update: &container.ClusterUpdate{
@@ -5411,7 +5476,6 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 
 		log.Printf("[INFO] GKE cluster %s managed machine learning diagnostics config has been updated", d.Id())
 	}
-{{- end }}
 
 	if d.HasChange("managed_opentelemetry_config") {
 		req := &container.UpdateClusterRequest{
@@ -6831,16 +6895,27 @@ func shouldInclude(d *schema.ResourceData, key string) bool {
 	return d.IsNewResource() || d.HasChange(key)
 }
 
-func expandAuthenticatorGroupsConfig(configured interface{}) *container.AuthenticatorGroupsConfig {
-	l := configured.([]interface{})
-	if len(l) == 0 || l[0] == nil {
+func expandAuthenticatorGroupsConfig(d *schema.ResourceData) *container.AuthenticatorGroupsConfig {
+	l := d.Get("authenticator_groups_config").([]interface{})
+	if len(l) == 0 {
 		return nil
 	}
-	result := &container.AuthenticatorGroupsConfig{}
-	config := l[0].(map[string]interface{})
-	if securityGroup, ok := config["security_group"]; ok {
-		result.Enabled = true
-		result.SecurityGroup = securityGroup.(string)
+	var securityGroup string
+	if l[0] != nil {
+		config := l[0].(map[string]interface{})
+		if sg, ok := config["security_group"].(string); ok {
+			securityGroup = sg
+		}
+	}
+	result := &container.AuthenticatorGroupsConfig{
+		SecurityGroup:   securityGroup,
+		ForceSendFields: []string{"Enabled"},
+	}
+	enabledPath := cty.GetAttrPath("authenticator_groups_config").IndexInt(0).GetAttr("enabled")
+	if val, diags := d.GetRawConfigAt(enabledPath); !diags.HasError() && !val.IsNull() && val.IsKnown() {
+		result.Enabled = val.True()
+	} else {
+		result.Enabled = securityGroup != ""
 	}
 	return result
 }
@@ -7185,15 +7260,21 @@ func expandManCidrBlocks(configured interface{}) []*container.CidrBlock {
 	return result
 }
 
-{{- if ne $.TargetVersionName "ga" }}
 func expandManagedMachineLearningDiagnosticsConfig(configured interface{}) *container.ManagedMachineLearningDiagnosticsConfig {
 	l := configured.([]interface{})
-	if len(l) == 0 || l[0] == nil {
+	if len(l) == 0 {
 		return nil
+	}
+	if l[0] == nil {
+		return &container.ManagedMachineLearningDiagnosticsConfig{
+			Enabled:         false,
+			ForceSendFields: []string{"Enabled"},
+		}
 	}
 	config := l[0].(map[string]interface{})
 	return &container.ManagedMachineLearningDiagnosticsConfig{
-		Enabled: config["enabled"].(bool),
+		Enabled:         config["enabled"].(bool),
+		ForceSendFields: []string{"Enabled"},
 	}
 }
 
@@ -7207,7 +7288,6 @@ func flattenManagedMachineLearningDiagnosticsConfig(c *container.ManagedMachineL
 		},
 	}
 }
-{{- end }}
 
 func expandManagedOpenTelemetryConfig(configured interface{}) *container.ManagedOpenTelemetryConfig {
 	l := configured.([]interface{})
@@ -7864,25 +7944,6 @@ func expandContainerClusterTpuConfig(configured interface{}) *container.TpuConfi
 }
 {{- end }}
 
-func expandContainerClusterAuthenticatorGroupsConfig(configured interface{}) *container.AuthenticatorGroupsConfig {
-	l := configured.([]interface{})
-	if len(l) == 0 || l[0] == nil {
-		return nil
-	}
-
-	config := l[0].(map[string]interface{})
-	result := &container.AuthenticatorGroupsConfig{}
-	if securityGroup, ok := config["security_group"]; ok {
-		if securityGroup == nil || securityGroup.(string) == "" {
-			result.Enabled = false
-		} else {
-			result.Enabled = true
-			result.SecurityGroup = securityGroup.(string)
-		}
-	}
-	return result
-}
-
 func expandNodePoolDefaults(configured interface{}) *container.NodePoolDefaults {
 	l, ok := configured.([]interface{})
 	if !ok || l == nil || len(l) == 0 || l[0] == nil {
@@ -8311,6 +8372,7 @@ func flattenAuthenticatorGroupsConfig(c *container.AuthenticatorGroupsConfig) []
 	}
 	return []map[string]interface{}{
 		{
+			"enabled":        c.Enabled,
 			"security_group": c.SecurityGroup,
 		},
 	}
@@ -9163,6 +9225,26 @@ func flattenAdvancedDatapathObservabilityConfig(c *container.AdvancedDatapathObs
 			"enable_relay":   c.EnableRelay,
 		},
 	}
+}
+
+func flattenStatusConditions(conditions []*container.StatusCondition) []map[string]interface{} {
+	if len(conditions) == 0 {
+		return nil
+	}
+	res := make([]map[string]interface{}, 0, len(conditions))
+	for _, c := range conditions {
+		if c == nil {
+			continue
+		}
+		res = append(res, map[string]interface{}{
+			"canonical_code": c.CanonicalCode,
+			"message":        c.Message,
+		})
+	}
+	if len(res) == 0 {
+		return nil
+	}
+	return res
 }
 
 func flattenManagedPrometheusConfig(c *container.ManagedPrometheusConfig) []map[string]interface{} {

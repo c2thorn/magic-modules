@@ -189,6 +189,9 @@ state.
 `false`. This field should only be enabled for Autopilot clusters (`enable_autopilot`
 set to `true`).
 
+* `autopilot_compatibility_auditing_enabled` - (Optional) Enables Autopilot compatibility
+auditing on a Standard cluster. Conflicts with `enable_autopilot`.
+
 * `autopilot_privileged_admission` - (Optional) The customer
 allowlist Cloud Storage paths for the cluster. These paths are used with the
 `--autopilot-privileged-admission` flag to authorize privileged workloads in
@@ -233,6 +236,11 @@ for more information.
 * `enable_kubernetes_alpha` - (Optional) Whether to enable Kubernetes Alpha features for
     this cluster. Note that when this option is enabled, the cluster cannot be upgraded
     and will be automatically deleted after 30 days.
+
+* `alpha_cluster_feature_gates` - (Optional) The list of Kubernetes feature gates to enable
+    or disable on an alpha cluster, in the form `"FeatureName=true"` or `"FeatureName=false"`.
+    Requires `enable_kubernetes_alpha` to be `true` and is not supported on the `EXTENDED`
+    release channel.
 
 * `enable_k8s_beta_apis` - (Optional) Configuration for Kubernetes Beta APIs.
     Structure is [documented below](#nested_enable_k8s_beta_apis).
@@ -288,7 +296,7 @@ Options are `VPC_NATIVE` or `ROUTES`. `VPC_NATIVE` enables [IP aliasing](https:/
 
 * `managed_opentelemetry_config` - (Optional) Configuration for the [GKE Managed OpenTelemetry](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/managed-otel-gke) feature. Structure is [documented below](#nested_managed_opentelemetry_config).
 
-* `managed_machine_learning_diagnostics_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)) Configuration for the [GKE Managed ML Diagnostics](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/TODO) feature. Structure is [documented below](#nested_managed_ml_diagnostics_config).
+* `managed_machine_learning_diagnostics_config` - (Optional) Configuration for the [GKE Managed ML Diagnostics](https://docs.cloud.google.com/tpu/docs/ml-diagnostics/gke) feature. Structure is [documented below](#nested_managed_ml_diagnostics_config).
 
 * `master_auth` - (Optional) The authentication information for accessing the
 Kubernetes master. Some values in this block are only returned by the API if
@@ -848,7 +856,9 @@ This block also contains several computed attributes, documented below.
 
 <a name="nested_authenticator_groups_config"></a>The `authenticator_groups_config` block supports:
 
-* `security_group` - (Required) The name of the RBAC security group for use with Google security groups in Kubernetes RBAC. Group name must be in format `gke-security-groups@yourdomain.com`.
+* `enabled` - (Optional) Whether this cluster should return group membership lookups during authentication using a group of security groups. If omitted, it defaults to `true` when `security_group` is non-empty and `false` otherwise.
+
+* `security_group` - (Optional) The name of the RBAC security group for use with Google security groups in Kubernetes RBAC. Group name must be in format `gke-security-groups@yourdomain.com`.
 
 <a name="nested_logging_config"></a>The `logging_config` block supports:
 
@@ -874,7 +884,7 @@ This block also contains several computed attributes, documented below.
 
 <a name="nested_managed_ml_diagnostics_config"></a>The `managed_machine_learning_diagnostics_config` block supports:
 
-* `enabled` - (Required) Whether or not the managed ML diagnostics feature is enabled. To disable the feature, explicitly set this to `false`.
+* `enabled` - (Optional) Whether or not the managed ML diagnostics feature is enabled. To disable the feature, explicitly set this to `false`.
 
 <a name="nested_managed_prometheus"></a>The `managed_prometheus` block supports:
 
@@ -2352,6 +2362,14 @@ exported:
 * `user_managed_keys_config.0.control_plane_disk_encryption_key_versions` - The Cloud KMS cryptoKey versions to use for Confidential Hyperdisk on the control plane nodes.
 
 * `tpu_config.0.ipv4_cidr_block` - The IPv4 CIDR block reserved for Cloud TPU in the VPC.
+
+* `conditions` - Which conditions caused the current cluster state. Structure is [documented below](#nested_conditions).
+
+<a name="nested_conditions"></a>The `conditions` block contains:
+
+* `canonical_code` - Canonical code of the condition.
+
+* `message` - Human-friendly representation of the condition.
 
 ## Timeouts
 
