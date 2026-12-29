@@ -1431,13 +1431,11 @@ properties:
                                                   type: NestedObject
                                                   properties:
                                                     - name: 'endOffset'
-                                                      type: String
-                                                      diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+                                                      type: Duration
                                                       description: |-
                                                         End offset in time of the word relative to the start of the audio.
                                                     - name: 'startOffset'
-                                                      type: String
-                                                      diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+                                                      type: Duration
                                                       description: |-
                                                         Start offset in time of the word relative to the start of the audio.
                                                     - name: 'word'

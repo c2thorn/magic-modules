@@ -685,18 +685,16 @@ properties:
     allow_empty_object: true
     properties:
       - name: minimumBackoff
-        type: String
+        type: Duration
         description: |
           The minimum delay between consecutive deliveries of a given message. Value should be between 0 and 600 seconds. Defaults to 10 seconds.
           A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".
-        diff_suppress_func: tpgresource.DurationDiffSuppress
         default_from_api: true
       - name: maximumBackoff
-        type: String
+        type: Duration
         description: |
           The maximum delay between consecutive deliveries of a given message. Value should be between 0 and 600 seconds. Defaults to 600 seconds.
           A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".
-        diff_suppress_func: tpgresource.DurationDiffSuppress
         default_from_api: true
   - name: enableMessageOrdering
     type: Boolean

@@ -259,21 +259,19 @@ properties:
         default_from_api: true
         diff_suppress_func: 'suppressOmittedMaxDuration'
       - name: 'minBackoff'
-        type: String
+        type: Duration
         description: |
           A task will be scheduled for retry between minBackoff and
           maxBackoff duration after it fails, if the queue's RetryConfig
           specifies that the task should be retried.
         default_from_api: true
-        diff_suppress_func: 'tpgresource.DurationDiffSuppress'
       - name: 'maxBackoff'
-        type: String
+        type: Duration
         description: |
           A task will be scheduled for retry between minBackoff and
           maxBackoff duration after it fails, if the queue's RetryConfig
           specifies that the task should be retried.
         default_from_api: true
-        diff_suppress_func: 'tpgresource.DurationDiffSuppress'
       - name: 'maxDoublings'
         type: Integer
         description: |

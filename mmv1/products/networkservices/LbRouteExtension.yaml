@@ -236,11 +236,10 @@ properties:
                 required: true
                 diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
               - name: 'timeout'
-                type: String
+                type: Duration
                 description: |
                   Specifies the timeout for each individual message on the stream. The timeout must be between 10-1000 milliseconds.
                   A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
-                diff_suppress_func: 'tpgresource.DurationDiffSuppress'
               - name: 'failOpen'
                 type: Boolean
                 description: |

@@ -155,13 +155,12 @@ properties:
       Format: `projects/{project}/dashboards/{dashboard}`.
     required: true
   - name: timeWindow
-    type: String
+    type: Duration
     description: |-
       The time window of the report data, ending at the time the report is
       generated. If not specified, defaults to the last 7 days.
       A duration in seconds with up to nine fractional digits, ending with `s`.
       Example: `86400s`.
-    diff_suppress_func: tpgresource.DurationDiffSuppress
   - name: recipientEmails
     type: Array
     description: The list of email addresses to receive the report.

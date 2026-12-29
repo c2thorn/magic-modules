@@ -160,11 +160,10 @@ properties:
     resource: 'BackendService'
     imports: 'selfLink'
   - name: 'timeout'
-    type: String
+    type: Duration
     description: |
       Specifies the timeout for each individual message on the stream. The timeout must be between 10-10000 milliseconds.
     required: true
-    diff_suppress_func: 'tpgresource.DurationDiffSuppress'
   - name: 'failOpen'
     type: Boolean
     description: |

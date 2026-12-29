@@ -323,9 +323,8 @@ properties:
           [API docs](https://docs.cloud.google.com/firewall/docs/reference/network-security/rest/v1beta1/organizations.locations.firewallEndpoints#wildfireregion)
           for the list of supported regions.
       - name: wildfireRealtimeLookupDuration
-        type: String
+        type: Duration
         default_from_api: true
-        diff_suppress_func: 'tpgresource.DurationDiffSuppress'
         description: |
           The duration for which the firewall endpoint waits for a real-time
           signature lookup response from the WildFire cloud before taking the
@@ -347,9 +346,8 @@ properties:
           Settings for WildFire inline cloud analysis.
         properties:
           - name: maxAnalysisDuration
-            type: String
+            type: Duration
             default_from_api: true
-            diff_suppress_func: 'tpgresource.DurationDiffSuppress'
             description: |
               The maximum duration for which the firewall endpoint holds a file
               while waiting for an inline cloud analysis verdict before taking

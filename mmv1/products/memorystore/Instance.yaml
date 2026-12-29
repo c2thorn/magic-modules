@@ -529,7 +529,7 @@ properties:
                 - SATURDAY
                 - SUNDAY
             - name: duration
-              type: String
+              type: Duration
               description: |
                 Duration of the maintenance window.
                 The current window is fixed at 1 hour.
