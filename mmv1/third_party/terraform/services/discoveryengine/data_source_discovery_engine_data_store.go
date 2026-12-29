@@ -171,6 +171,12 @@ func dataSourceGoogleDiscoveryEngineDataStoreRead(d *schema.ResourceData, meta i
 	if err := d.Set("workspace_config", flattenDiscoveryEngineDataStoreWorkspaceConfig(res["workspaceConfig"], d, config)); err != nil {
 		return fmt.Errorf("Error reading DataStore: %s", err)
 	}
+	if err := d.Set("cmek_config", flattenDiscoveryEngineDataStoreCmekConfig(res["cmekConfig"], d, config)); err != nil {
+		return fmt.Errorf("Error reading DataStore: %s", err)
+	}
+	if err := d.Set("billing_estimation", flattenDiscoveryEngineDataStoreBillingEstimation(res["billingEstimation"], d, config)); err != nil {
+		return fmt.Errorf("Error reading DataStore: %s", err)
+	}
 
 	d.SetId(fmt.Sprintf("projects/%s/locations/%s/collections/default_collection/dataStores/%s", project, location, resolvedId))
 

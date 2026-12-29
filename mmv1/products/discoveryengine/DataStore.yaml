@@ -707,3 +707,60 @@ properties:
           access token generation. Currently only used for Native Google Drive
           connector data ingestion.
         immutable: true
+  - name: 'cmekConfig'
+    type: NestedObject
+    description: |
+      CMEK-related information for the DataStore.
+    output: true
+    properties:
+      - name: 'name'
+        type: String
+        description: |
+          The name of the CmekConfig of the form
+          `projects/{project}/locations/{location}/cmekConfig` or
+          `projects/{project}/locations/{location}/cmekConfigs/{cmek_config}`.
+        output: true
+      - name: 'kmsKey'
+        type: String
+        description: |
+          KMS key resource name which will be used to encrypt resources
+          `projects/{project}/locations/{location}/keyRings/{keyRing}/cryptoKeys/{keyId}`.
+        output: true
+  - name: 'billingEstimation'
+    type: NestedObject
+    description: |
+      Data size estimation for billing.
+    output: true
+    properties:
+      # Modeled as String because the API encodes int64 byte counts as JSON
+      # strings, avoiding 32-bit integer truncation above ~2 GiB.
+      - name: 'structuredDataSize'
+        type: String
+        description: |
+          Data size for structured data in terms of bytes.
+        output: true
+      - name: 'unstructuredDataSize'
+        type: String
+        description: |
+          Data size for unstructured data in terms of bytes.
+        output: true
+      - name: 'websiteDataSize'
+        type: String
+        description: |
+          Data size for websites in terms of bytes.
+        output: true
+      - name: 'structuredDataUpdateTime'
+        type: Time
+        description: |
+          Last updated timestamp for structured data.
+        output: true
+      - name: 'unstructuredDataUpdateTime'
+        type: Time
+        description: |
+          Last updated timestamp for unstructured data.
+        output: true
+      - name: 'websiteDataUpdateTime'
+        type: Time
+        description: |
+          Last updated timestamp for websites.
+        output: true
